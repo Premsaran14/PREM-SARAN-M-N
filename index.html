@@ -1,130 +1,99 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>VR Maze Escape Game</title>
-
-<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VR Maze Escape</title>
+<meta name="claude:search" content="A first-person 3D maze game built with A-Frame. Walk with keyboard or VR controller thumbsticks to reach the glowing green exit. The environment is animated with pulsing walls, flickering torches, floating orbs and twinkling stars. Similar to a WebXR maze runner.">
+<script>
+// Browsers with strict tracking prevention can block storage access; give libraries a harmless fallback
+(function(){
+  ["localStorage","sessionStorage"].forEach(function(n){
+    try{window[n].getItem("t");}catch(e){
+      var m={};
+      try{Object.defineProperty(window,n,{configurable:true,value:{getItem:function(k){return m[k]||null;},setItem:function(k,v){m[k]=String(v);},removeItem:function(k){delete m[k];},clear:function(){m={};},key:function(){return null;},length:0}});}catch(e2){}
+    }
+  });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe.min.js"></script>
+<script>window.AFRAME||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/aframe/1.6.0/aframe.min.js"><\/script>');</script>
+<script>window.AFRAME||document.write('<script src="https://aframe.io/releases/1.6.0/aframe.min.js"><\/script>');</script>
 <style>
-body{
-  margin:0;
-  font-family:Arial;
-}
-
-#info{
-  position:fixed;
-  top:10px;
-  left:10px;
-  z-index:10;
-  background:#111827;
-  color:white;
-  padding:15px;
-  border-radius:10px;
-}
-
-#status{
-  color:#22ff88;
-  font-weight:bold;
-}
-
-#winScreen{
-  display:none;
-  position:fixed;
-  top:0;
-  left:0;
-  width:100%;
-  height:100%;
-  background:rgba(0,0,0,0.95);
-  color:lime;
-  z-index:100;
-  justify-content:center;
-  align-items:center;
-  flex-direction:column;
-  text-align:center;
-}
-
-#winScreen button{
-  padding:15px 25px;
-  font-size:20px;
-  background:lime;
-  border:none;
-  border-radius:10px;
-  cursor:pointer;
-}
+:root{--bg:#111827;--fg:#fff;--accent:#22ff88}
+body{margin:0;font-family:Arial,sans-serif}
+#info{position:fixed;top:10px;left:10px;z-index:10;background:var(--bg);color:var(--fg);padding:12px 16px;border-radius:10px;font-size:14px;max-width:260px}
+#info h2{margin:0 0 8px;font-size:18px}
+#info p{margin:4px 0}
+#status{color:var(--accent);font-weight:bold}
+#winScreen{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);color:#2f6;z-index:100;justify-content:center;align-items:center;flex-direction:column;text-align:center}
+#winScreen button{padding:15px 25px;font-size:20px;background:#2f6;border:none;border-radius:10px;cursor:pointer}
 </style>
 </head>
-
 <body>
 
 <div id="info">
   <h2>🏰 VR MAZE ESCAPE</h2>
-  <p>W A S D / Arrow Keys - Move</p>
-  <p>Click + drag mouse - Look around</p>
+  <p><b>Keyboard:</b> WASD / arrows to move, drag mouse to look</p>
+  <p><b>VR:</b> Left stick = move, Right stick = turn, Trigger/A = restart after win</p>
   <p id="status">Find the green exit!</p>
 </div>
 
 <div id="winScreen">
   <h1>🏆 YOU WIN!</h1>
   <h2>MAZE COMPLETED</h2>
-  <p>You successfully escaped!</p>
-  <button onclick="location.reload()">Play Again</button>
+  <button onclick="restartGame()">Play Again</button>
 </div>
 
-<a-scene background="color:#101827" vr-mode-ui="enabled:true">
+<a-scene background="color:#0a0f1c" fog="type:exponential;color:#0a0f1c;density:0.035" vr-mode-ui="enabled:true">
 
-  <!-- Lighting -->
-  <a-light type="ambient" intensity="0.7"></a-light>
-  <a-light type="directional" position="0 10 0" intensity="0.9"></a-light>
+  <a-light type="ambient" color="#8899ff" intensity="0.45"></a-light>
+  <a-light type="directional" position="0 10 0" intensity="0.5"></a-light>
 
-  <!-- Floor -->
-  <a-plane
-    rotation="-90 0 0"
-    width="30"
-    height="30"
-    material="color:#77736b">
-  </a-plane>
+  <!-- Floor with pulsing glow -->
+  <a-plane rotation="-90 0 0" width="30" height="30"
+    material="color:#2a2d3a;emissive:#1a2a6a;emissiveIntensity:0.15"
+    animation="property:material.emissiveIntensity;from:0.1;to:0.35;dir:alternate;loop:true;dur:3000;easing:easeInOutSine"></a-plane>
 
-  <!-- Maze -->
   <a-entity id="maze"></a-entity>
+  <a-entity id="decor"></a-entity>
 
   <!-- Exit -->
-  <a-cylinder
-    position="12 0.12 12"
-    radius="1"
-    height="0.2"
-    material="color:#00ff00;emissive:#00ff00;emissiveIntensity:1">
-  </a-cylinder>
+  <a-cylinder position="12 0.12 12" radius="1" height="0.2"
+    material="color:#00ff00;emissive:#00ff00;emissiveIntensity:1"
+    animation="property:scale;from:1 1 1;to:1.3 1 1.3;dir:alternate;loop:true;dur:900;easing:easeInOutSine"></a-cylinder>
+  <a-torus position="12 1.5 12" radius="1" radius-tubular="0.12"
+    material="color:#00ff00;emissive:#00ff00"
+    animation="property:rotation;to:0 360 0;loop:true;dur:3000;easing:linear"></a-torus>
+  <a-torus position="12 1.5 12" radius="0.7" radius-tubular="0.08" rotation="90 0 0"
+    material="color:#66ffaa;emissive:#66ffaa"
+    animation="property:rotation;to:90 0 360;loop:true;dur:2200;easing:linear"></a-torus>
+  <a-cylinder position="12 4 12" radius="0.6" height="8" open-ended="true"
+    material="color:#00ff66;opacity:0.18;transparent:true;side:double;emissive:#00ff66"
+    animation="property:material.opacity;from:0.08;to:0.3;dir:alternate;loop:true;dur:1200"></a-cylinder>
+  <a-light type="point" color="#00ff66" position="12 2 12" distance="12"
+    animation="property:intensity;from:0.6;to:1.6;dir:alternate;loop:true;dur:900"></a-light>
+  <a-text value="EXIT" position="12 3.2 12" align="center" color="#00ff88" width="8"
+    animation="property:position;from:12 3.2 12;to:12 3.6 12;dir:alternate;loop:true;dur:1500;easing:easeInOutSine"></a-text>
 
-  <a-torus
-    position="12 1.5 12"
-    radius="1"
-    radius-tubular="0.12"
-    material="color:#00ff00;emissive:#00ff00">
-  </a-torus>
-
-  <a-text
-    value="EXIT"
-    position="12 3 12"
-    align="center"
-    color="#00ff00">
-  </a-text>
-
-  <!-- Player -->
+  <!-- Player rig: controllers are children so they move with the player -->
   <a-entity id="player" position="-12 0 -12" maze-movement>
-    <!-- wasd-controls disabled so only our collision-aware movement is used -->
-    <a-camera
-      position="0 1.6 0"
-      wasd-controls="enabled:false"
-      look-controls="pointerLockEnabled:false">
+    <a-camera position="0 1.6 0" wasd-controls="enabled:false" look-controls="pointerLockEnabled:false">
+      <a-text id="vrWin" value="YOU WIN!\nPress trigger to play again" align="center" color="#22ff88"
+        width="2.2" position="0 0 -1.5" visible="false"></a-text>
     </a-camera>
+    <a-entity id="leftHand" hand-controls="hand:left"></a-entity>
+    <a-entity id="rightHand" hand-controls="hand:right"></a-entity>
   </a-entity>
 
-  <a-sky color="#172033"></a-sky>
-
+  <a-sky color="#0a0f1c"></a-sky>
 </a-scene>
 
 <script>
+if(!window.AFRAME){
+  document.getElementById("status").textContent="Could not load A-Frame. Check your connection or relax tracking prevention for this page.";
+  throw new Error("A-Frame failed to load");
+}
 
 // 0 = Path, 1 = Wall
 const map=[
@@ -138,56 +107,103 @@ const map=[
 [0,1,1,0,1,1,1,1,0],
 [0,0,0,0,0,0,0,0,0]
 ];
-
-const maze=document.querySelector("#maze");
 const cellSize=3;
+const maze=document.querySelector("#maze");
+const decor=document.querySelector("#decor");
+const rnd=(a,b)=>a+Math.random()*(b-a);
 
-// Create walls
+// Walls with staggered pulsing glow
 for(let r=0;r<9;r++){
   for(let c=0;c<9;c++){
     if(map[r][c]===1){
-      const wall=document.createElement("a-box");
-      const x=(c-4)*cellSize;
-      const z=(r-4)*cellSize;
-
-      wall.setAttribute("position",`${x} 1.8 ${z}`);
-      wall.setAttribute("width",3);
-      wall.setAttribute("height",3.6);
-      wall.setAttribute("depth",3);
-      // color and material set together so color isn't overwritten
-      wall.setAttribute("material","color:#555b66;roughness:1;metalness:0.05");
-
-      maze.appendChild(wall);
+      const w=document.createElement("a-box");
+      w.setAttribute("position",`${(c-4)*cellSize} 1.8 ${(r-4)*cellSize}`);
+      w.setAttribute("width",3);w.setAttribute("height",3.6);w.setAttribute("depth",3);
+      w.setAttribute("material","color:#555b66;roughness:1;metalness:0.05;emissive:#2244ff;emissiveIntensity:0.1");
+      w.setAttribute("animation",`property:material.emissiveIntensity;from:0.05;to:0.5;dir:alternate;loop:true;dur:${Math.round(rnd(1500,3500))};delay:${Math.round(rnd(0,2000))};easing:easeInOutSine`);
+      maze.appendChild(w);
     }
   }
 }
 
-// Player movement and collision
-AFRAME.registerComponent("maze-movement",{
+// Flickering torches on path cells
+let torchCount=0;
+for(let r=0;r<9;r++){
+  for(let c=0;c<9;c++){
+    if(map[r][c]===0 && (r*9+c)%6===0 && torchCount<10){
+      const withLight=(torchCount%3===0);
+      torchCount++;
+      const t=document.createElement("a-entity");
+      t.setAttribute("position",`${(c-4)*cellSize} 2.6 ${(r-4)*cellSize}`);
+      t.innerHTML=`<a-sphere radius="0.12" segments-width="8" segments-height="6" material="color:#ff9a3c;emissive:#ff7a00;emissiveIntensity:1"
+        animation="property:scale;from:0.8 0.8 0.8;to:1.3 1.3 1.3;dir:alternate;loop:true;dur:${Math.round(rnd(200,400))}"></a-sphere>
+        <a-light type="point" color="#ff9a3c" distance="7" intensity="0.8"
+        animation="property:intensity;from:0.4;to:1.1;dir:alternate;loop:true;dur:${Math.round(rnd(200,450))}"></a-light>`;
+      if(!withLight)t.querySelector("a-light").remove();
+      decor.appendChild(t);
+    }
+  }
+}
 
+// Floating glowing orbs
+const orbColors=["#66ccff","#ff66cc","#ffee66","#88ffaa"];
+for(let i=0;i<40;i++){
+  const o=document.createElement("a-sphere");
+  const x=rnd(-13,13),z=rnd(-13,13),y=rnd(0.5,3);
+  const col=orbColors[i%orbColors.length];
+  o.setAttribute("segments-width",8);o.setAttribute("segments-height",6);
+  o.setAttribute("radius",rnd(0.05,0.14));
+  o.setAttribute("position",`${x} ${y} ${z}`);
+  o.setAttribute("material",`color:${col};emissive:${col};emissiveIntensity:1;opacity:0.85;transparent:true`);
+  o.setAttribute("animation__float",`property:position;to:${x+rnd(-1,1)} ${y+rnd(0.5,1.5)} ${z+rnd(-1,1)};dir:alternate;loop:true;dur:${Math.round(rnd(2500,5000))};easing:easeInOutSine`);
+  decor.appendChild(o);
+}
+
+// Twinkling stars on a distant dome
+for(let i=0;i<120;i++){
+  const th=rnd(0,Math.PI*2),ph=rnd(0.1,1.4),R=60;
+  const s=document.createElement("a-sphere");
+  s.setAttribute("segments-width",6);s.setAttribute("segments-height",4);
+  s.setAttribute("radius",rnd(0.1,0.35));
+  s.setAttribute("position",`${R*Math.sin(ph)*Math.cos(th)} ${R*Math.cos(ph)} ${R*Math.sin(ph)*Math.sin(th)}`);
+  s.setAttribute("material","color:#ffffff;emissive:#ffffff;emissiveIntensity:1;fog:false");
+  s.setAttribute("animation",`property:scale;from:0.4 0.4 0.4;to:1.4 1.4 1.4;dir:alternate;loop:true;dur:${Math.round(rnd(800,2500))};delay:${Math.round(rnd(0,2000))}`);
+  decor.appendChild(s);
+}
+
+AFRAME.registerComponent("maze-movement",{
   init:function(){
     this.keys={};
     this.speed=4;
     this.radius=0.4;
     this.won=false;
-
+    this.moveStick={x:0,y:0};
+    this.turnStick={x:0,y:0};
+    this.turnLock=false;
     this.camEl=this.el.querySelector("a-camera");
     this.quat=new AFRAME.THREE.Quaternion();
     this.euler=new AFRAME.THREE.Euler(0,0,0,"YXZ");
+    this.start=this.el.object3D.position.clone();
+    this.v1=new AFRAME.THREE.Vector3();
+    this.v2=new AFRAME.THREE.Vector3();
 
-    this.onKeyDown=e=>{
-      const k=e.key.toLowerCase();
-      this.keys[k]=true;
-      if(k.startsWith("arrow"))e.preventDefault();
-    };
-    this.onKeyUp=e=>{
-      this.keys[e.key.toLowerCase()]=false;
-    };
-    this.onBlur=()=>{ this.keys={}; };
-
+    this.onKeyDown=e=>{const k=e.key.toLowerCase();this.keys[k]=true;if(k.startsWith("arrow"))e.preventDefault();};
+    this.onKeyUp=e=>{this.keys[e.key.toLowerCase()]=false;};
+    this.onBlur=()=>{this.keys={};};
     window.addEventListener("keydown",this.onKeyDown);
     window.addEventListener("keyup",this.onKeyUp);
     window.addEventListener("blur",this.onBlur);
+
+    // VR controller thumbsticks (left = move, right = snap turn)
+    const bind=(id,stick)=>{
+      const h=document.querySelector(id);
+      const set=(x,y)=>{stick.x=x||0;stick.y=y||0;};
+      h.addEventListener("thumbstickmoved",e=>set(e.detail.x,e.detail.y));
+      h.addEventListener("axismove",e=>{const a=e.detail.axis||[];if(a.length>=4)set(a[2],a[3]);else if(a.length>=2)set(a[0],a[1]);});
+      ["triggerdown","abuttondown","xbuttondown"].forEach(ev=>h.addEventListener(ev,()=>{if(this.won)this.restart();}));
+    };
+    bind("#leftHand",this.moveStick);
+    bind("#rightHand",this.turnStick);
   },
 
   remove:function(){
@@ -196,92 +212,93 @@ AFRAME.registerComponent("maze-movement",{
     window.removeEventListener("blur",this.onBlur);
   },
 
-  // Wall collision
-  blocked:function(x,z){
-    const radius=this.radius;
+  restart:function(){
+    this.el.object3D.position.copy(this.start);
+    this.el.object3D.rotation.set(0,0,0);
+    this.turnLock=false;
+    this.won=false;
+    document.getElementById("status").innerHTML="Find the green exit!";
+    document.getElementById("winScreen").style.display="none";
+    document.getElementById("vrWin").setAttribute("visible",false);
+  },
 
+  blocked:function(x,z){
+    const rad=this.radius;
     for(let r=0;r<9;r++){
       for(let c=0;c<9;c++){
         if(map[r][c]!==1)continue;
-
-        const wx=(c-4)*cellSize;
-        const wz=(r-4)*cellSize;
-
-        if(
-          x>wx-1.5-radius && x<wx+1.5+radius &&
-          z>wz-1.5-radius && z<wz+1.5+radius
-        ){
-          return true;
-        }
+        const wx=(c-4)*cellSize,wz=(r-4)*cellSize;
+        if(x>wx-1.5-rad&&x<wx+1.5+rad&&z>wz-1.5-rad&&z<wz+1.5+rad)return true;
       }
     }
-
-    // Outer boundaries
-    if(
-      x<-13.5+radius || x>13.5-radius ||
-      z<-13.5+radius || z>13.5-radius
-    ){
-      return true;
-    }
-
-    return false;
+    return x<-13.5+rad||x>13.5-rad||z<-13.5+rad||z>13.5-rad;
   },
 
   tick:function(time,deltaTime){
-
     if(this.won||!deltaTime||!this.camEl)return;
-
     const dt=Math.min(deltaTime/1000,0.05);
+    const dead=v=>Math.abs(v)<0.15?0:v;
 
-    let forward=0;
-    let side=0;
+    // Snap turn with right stick
+    const tx=this.turnStick.x;
+    if(!this.turnLock&&Math.abs(tx)>0.7){
+      const rig=this.el.object3D,head=this.camEl.object3D;
+      head.getWorldPosition(this.v1);
+      rig.rotation.y-=Math.sign(tx)*Math.PI/6;
+      rig.updateMatrixWorld(true);
+      head.getWorldPosition(this.v2);
+      rig.position.x+=this.v1.x-this.v2.x;
+      rig.position.z+=this.v1.z-this.v2.z;
+      this.turnLock=true;
+    }else if(Math.abs(tx)<0.3){this.turnLock=false;}
 
+    // Keyboard + left stick
+    let forward=0,side=0;
     if(this.keys["w"]||this.keys["arrowup"])forward++;
     if(this.keys["s"]||this.keys["arrowdown"])forward--;
     if(this.keys["a"]||this.keys["arrowleft"])side--;
     if(this.keys["d"]||this.keys["arrowright"])side++;
+    forward+=-dead(this.moveStick.y);
+    side+=dead(this.moveStick.x);
+    forward=Math.max(-1,Math.min(1,forward));
+    side=Math.max(-1,Math.min(1,side));
 
     const p=this.el.object3D.position;
+    this.camEl.object3D.getWorldPosition(this.v1);
+    const ox=this.v1.x-p.x,oz=this.v1.z-p.z;
 
     if(forward!==0||side!==0){
+      const len=Math.max(1,Math.hypot(forward,side));
+      forward/=len;side/=len;
 
-      const length=Math.hypot(forward,side);
-      forward/=length;
-      side/=length;
-
-      // Real world yaw of the camera (works with mouse look and VR headset)
+      // Move in the direction the head is facing
       this.camEl.object3D.getWorldQuaternion(this.quat);
       this.euler.setFromQuaternion(this.quat,"YXZ");
       const yaw=this.euler.y;
 
       const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*this.speed*dt;
       const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*this.speed*dt;
-
-      // Small steps prevent passing through walls
       const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/0.04));
-      const sx=dx/steps;
-      const sz=dz/steps;
-
+      const sx=dx/steps,sz=dz/steps;
       for(let i=0;i<steps;i++){
-        if(!this.blocked(p.x+sx,p.z))p.x+=sx;
-        if(!this.blocked(p.x,p.z+sz))p.z+=sz;
+        if(!this.blocked(p.x+ox+sx,p.z+oz))p.x+=sx;
+        if(!this.blocked(p.x+ox,p.z+oz+sz))p.z+=sz;
       }
     }
 
-    // Check exit
-    const distance=Math.hypot(p.x-12,p.z-12);
-
-    if(distance<1.2){
+    if(Math.hypot(p.x+ox-12,p.z+oz-12)<1.2){
       this.won=true;
       this.keys={};
       document.getElementById("status").innerHTML="🎉 YOU WIN!";
       document.getElementById("winScreen").style.display="flex";
+      document.getElementById("vrWin").setAttribute("visible",true);
     }
   }
-
 });
 
+function restartGame(){
+  document.querySelector("#player").components["maze-movement"].restart();
+}
 </script>
-
 </body>
 </html>
