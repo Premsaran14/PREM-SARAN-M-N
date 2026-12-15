@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>VR Maze Escape Game</title>
+
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+}
+
+#info{
+  position:fixed;
+  top:10px;
+  left:10px;
+  z-index:10;
+  background:#111827;
+  color:white;
+  padding:15px;
+  border-radius:10px;
+}
+
+#status{
+  color:#22ff88;
+  font-weight:bold;
+}
+
+#winScreen{
+  display:none;
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:rgba(0,0,0,0.95);
+  color:lime;
+  z-index:100;
+  justify-content:center;
+  align-items:center;
+  flex-direction:column;
+  text-align:center;
+}
+
+#winScreen button{
+  padding:15px 25px;
+  font-size:20px;
+  background:lime;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="info">
+  <h2>🏰 VR MAZE ESCAPE</h2>
+  <p>W A S D / Arrow Keys - Move</p>
+  <p>Click + drag mouse - Look around</p>
+  <p id="status">Find the green exit!</p>
+</div>
+
+<div id="winScreen">
+  <h1>🏆 YOU WIN!</h1>
+  <h2>MAZE COMPLETED</h2>
+  <p>You successfully escaped!</p>
+  <button onclick="location.reload()">Play Again</button>
+</div>
+
+<a-scene background="color:#101827" vr-mode-ui="enabled:true">
+
+  <!-- Lighting -->
+  <a-light type="ambient" intensity="0.7"></a-light>
+  <a-light type="directional" position="0 10 0" intensity="0.9"></a-light>
+
+  <!-- Floor -->
+  <a-plane
+    rotation="-90 0 0"
+    width="30"
+    height="30"
+    material="color:#77736b">
+  </a-plane>
+
+  <!-- Maze -->
+  <a-entity id="maze"></a-entity>
+
+  <!-- Exit -->
+  <a-cylinder
+    position="12 0.12 12"
+    radius="1"
+    height="0.2"
+    material="color:#00ff00;emissive:#00ff00;emissiveIntensity:1">
+  </a-cylinder>
+
+  <a-torus
+    position="12 1.5 12"
+    radius="1"
+    radius-tubular="0.12"
+    material="color:#00ff00;emissive:#00ff00">
+  </a-torus>
+
+  <a-text
+    value="EXIT"
+    position="12 3 12"
+    align="center"
+    color="#00ff00">
+  </a-text>
+
+  <!-- Player -->
+  <a-entity id="player" position="-12 0 -12" maze-movement>
+    <!-- wasd-controls disabled so only our collision-aware movement is used -->
+    <a-camera
+      position="0 1.6 0"
+      wasd-controls="enabled:false"
+      look-controls="pointerLockEnabled:false">
+    </a-camera>
+  </a-entity>
+
+  <a-sky color="#172033"></a-sky>
+
+</a-scene>
+
+<script>
+
+// 0 = Path, 1 = Wall
+const map=[
+[0,0,1,0,0,0,1,0,0],
+[1,0,1,0,1,0,1,0,1],
+[0,0,0,0,1,0,0,0,1],
+[0,1,1,1,1,0,1,1,1],
+[0,0,0,0,0,0,1,0,0],
+[1,1,1,1,1,0,1,0,1],
+[0,0,0,0,1,0,0,0,0],
+[0,1,1,0,1,1,1,1,0],
+[0,0,0,0,0,0,0,0,0]
+];
+
+const maze=document.querySelector("#maze");
+const cellSize=3;
+
+// Create walls
+for(let r=0;r<9;r++){
+  for(let c=0;c<9;c++){
+    if(map[r][c]===1){
+      const wall=document.createElement("a-box");
+      const x=(c-4)*cellSize;
+      const z=(r-4)*cellSize;
+
+      wall.setAttribute("position",`${x} 1.8 ${z}`);
+      wall.setAttribute("width",3);
+      wall.setAttribute("height",3.6);
+      wall.setAttribute("depth",3);
+      // color and material set together so color isn't overwritten
+      wall.setAttribute("material","color:#555b66;roughness:1;metalness:0.05");
+
+      maze.appendChild(wall);
+    }
+  }
+}
+
+// Player movement and collision
+AFRAME.registerComponent("maze-movement",{
+
+  init:function(){
+    this.keys={};
+    this.speed=4;
+    this.radius=0.4;
+    this.won=false;
+
+    this.camEl=this.el.querySelector("a-camera");
+    this.quat=new AFRAME.THREE.Quaternion();
+    this.euler=new AFRAME.THREE.Euler(0,0,0,"YXZ");
+
+    this.onKeyDown=e=>{
+      const k=e.key.toLowerCase();
+      this.keys[k]=true;
+      if(k.startsWith("arrow"))e.preventDefault();
+    };
+    this.onKeyUp=e=>{
+      this.keys[e.key.toLowerCase()]=false;
+    };
+    this.onBlur=()=>{ this.keys={}; };
+
+    window.addEventListener("keydown",this.onKeyDown);
+    window.addEventListener("keyup",this.onKeyUp);
+    window.addEventListener("blur",this.onBlur);
+  },
+
+  remove:function(){
+    window.removeEventListener("keydown",this.onKeyDown);
+    window.removeEventListener("keyup",this.onKeyUp);
+    window.removeEventListener("blur",this.onBlur);
+  },
+
+  // Wall collision
+  blocked:function(x,z){
+    const radius=this.radius;
+
+    for(let r=0;r<9;r++){
+      for(let c=0;c<9;c++){
+        if(map[r][c]!==1)continue;
+
+        const wx=(c-4)*cellSize;
+        const wz=(r-4)*cellSize;
+
+        if(
+          x>wx-1.5-radius && x<wx+1.5+radius &&
+          z>wz-1.5-radius && z<wz+1.5+radius
+        ){
+          return true;
+        }
+      }
+    }
+
+    // Outer boundaries
+    if(
+      x<-13.5+radius || x>13.5-radius ||
+      z<-13.5+radius || z>13.5-radius
+    ){
+      return true;
+    }
+
+    return false;
+  },
+
+  tick:function(time,deltaTime){
+
+    if(this.won||!deltaTime||!this.camEl)return;
+
+    const dt=Math.min(deltaTime/1000,0.05);
+
+    let forward=0;
+    let side=0;
+
+    if(this.keys["w"]||this.keys["arrowup"])forward++;
+    if(this.keys["s"]||this.keys["arrowdown"])forward--;
+    if(this.keys["a"]||this.keys["arrowleft"])side--;
+    if(this.keys["d"]||this.keys["arrowright"])side++;
+
+    const p=this.el.object3D.position;
+
+    if(forward!==0||side!==0){
+
+      const length=Math.hypot(forward,side);
+      forward/=length;
+      side/=length;
+
+      // Real world yaw of the camera (works with mouse look and VR headset)
+      this.camEl.object3D.getWorldQuaternion(this.quat);
+      this.euler.setFromQuaternion(this.quat,"YXZ");
+      const yaw=this.euler.y;
+
+      const dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*this.speed*dt;
+      const dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*this.speed*dt;
+
+      // Small steps prevent passing through walls
+      const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/0.04));
+      const sx=dx/steps;
+      const sz=dz/steps;
+
+      for(let i=0;i<steps;i++){
+        if(!this.blocked(p.x+sx,p.z))p.x+=sx;
+        if(!this.blocked(p.x,p.z+sz))p.z+=sz;
+      }
+    }
+
+    // Check exit
+    const distance=Math.hypot(p.x-12,p.z-12);
+
+    if(distance<1.2){
+      this.won=true;
+      this.keys={};
+      document.getElementById("status").innerHTML="🎉 YOU WIN!";
+      document.getElementById("winScreen").style.display="flex";
+    }
+  }
+
+});
+
+</script>
+
+</body>
+</html>
